@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Knight's Quest</title>
+<meta name="theme-color" content="#15161f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Knight's Quest">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a 90s dungeon-crawler status screen, earnest and a little heroic.
+   IDEA: the app behaves like a cartridge RPG's character menu: hero portrait, quest log, stat sheet.
+   PICTURE: a pixel-art knight in a stone alcove whose gear upgrades with each rank.
+   COLOUR and TYPE: night stone #15161f, panel slate #2a2d40, parchment #e9dcb5, gold accent #f2c14e; Press Start 2P titles, VT323 body.
+   LAYOUT: one 560px column; hero, then tabbed panels (Quest, Stats, Log, Settings). */
+:root{color-scheme:dark;--bg:#15161f;--pan:#2a2d40;--pan2:#21233a;--ink:#e9dcb5;--dim:#a59c84;--gold:#f2c14e;--red:#e0533d;--grn:#5fbf4a;--blk:#07070b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg) radial-gradient(circle at 50% 0,#252842 0,transparent 60%);color:var(--ink);font:21px/1.25 VT323,ui-monospace,monospace;overflow-x:clip;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+h1,h2,h3,.px{font-family:'Press Start 2P',ui-monospace,monospace;font-weight:400;letter-spacing:0;line-height:1.5}
+.wrap{max-width:560px;margin:0 auto}
+.box{background:var(--pan);border:4px solid var(--blk);box-shadow:inset 4px 4px 0 #3d4160,inset -4px -4px 0 #1b1d2a;padding:16px;margin-top:14px}
+.btn{font:13px 'Press Start 2P',monospace;color:var(--blk);background:var(--gold);border:4px solid var(--blk);box-shadow:inset -4px -4px 0 #b5852a,inset 4px 4px 0 #ffe08a;padding:12px 14px;min-height:48px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:active{transform:translateY(2px)}.btn:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn.alt{background:#4a4f72;color:var(--ink);box-shadow:inset -4px -4px 0 #33375a,inset 4px 4px 0 #6a7099}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.bar{height:22px;background:var(--blk);border:3px solid var(--blk);position:relative}
+.bar>i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--gold) 0 10px,#d9a637 10px 12px);transition:width .4s steps(8)}
+input,textarea{font:20px VT323,monospace;color:var(--ink);background:var(--blk);border:3px solid #4a4f72;padding:8px 10px;width:100%;min-height:44px}
+.small{font-size:18px;color:var(--dim)}
+.bob{animation:bob 1.2s steps(2) infinite}@keyframes bob{50%{transform:translateY(-1px)}}
+.flk{animation:flk .5s steps(2) infinite}.flk2{animation:flk .5s steps(2) infinite reverse}@keyframes flk{50%{opacity:0}}
+.swy{animation:swy 1.4s steps(2) infinite}@keyframes swy{50%{transform:translateX(-1px)}}
+.spk{animation:spk 1.6s steps(2) infinite}@keyframes spk{50%{opacity:0}}
+.glo{animation:glo 3s ease-in-out infinite}@keyframes glo{50%{opacity:.5}}
+.fls{opacity:0;animation:fls 6s infinite}@keyframes fls{0%,88%,100%{opacity:0}93%{opacity:.3}}
+.gln{opacity:0;animation:gln 2.4s steps(1) infinite}.gln2{opacity:0;animation:gln 3.2s steps(1) infinite 1s}@keyframes gln{0%{opacity:0}85%{opacity:1}95%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.scene{border:4px solid var(--blk);background:#000;line-height:0}
+.scene svg{width:100%;height:auto;display:block}
+.rrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 8px}
+.rank{font-size:15px;color:var(--gold);margin:0}
+.badge{display:inline-block;font:10px 'Press Start 2P',monospace;background:#6b2fa0;color:#fff;border:3px solid var(--blk);padding:4px 6px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:19px}
+.meta b{color:var(--gold);font-weight:400}
+</style>
+<header class="box" aria-live="polite">
+  <div class="scene" id="scene"></div>
+  <div>
+    <div class="rrow"><h1 class="rank" id="rankName">Peasant</h1><span class="badge" id="pBadge" hidden></span></div>
+    <div class="bar" role="progressbar" aria-label="XP to next rank" id="xpBarWrap"><i id="xpBar" style="width:0"></i></div>
+    <div class="small" id="xpText" style="margin-top:6px">0 XP</div>
+    <div class="meta" id="meta"></div>
+  </div>
+</header>
+
+<style>
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+nav button{font:10px 'Press Start 2P',monospace;color:var(--ink);background:var(--pan2);border:4px solid var(--blk);min-height:46px;cursor:pointer;padding:4px}
+nav button[aria-selected=true]{background:var(--gold);color:var(--blk)}
+.status{font-size:18px;color:var(--dim);margin-top:8px;text-align:center}
+</style>
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" data-t="quest" aria-selected="true">Quest</button>
+  <button role="tab" data-t="stats" aria-selected="false">Stats</button>
+  <button role="tab" data-t="log" aria-selected="false">Log</button>
+  <button role="tab" data-t="set" aria-selected="false">Settings</button>
+</nav>
+<div class="status" id="status">Opening the castle gates…</div>
+
+<style>
+.qhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.qhead h2{font-size:13px;margin:0;color:var(--gold)}
+.qhead input{width:auto;min-width:170px}
+.q{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 0;border-top:3px dashed #3d4160}
+.tag{font:10px 'Press Start 2P',monospace;display:inline-block;padding:3px 5px;border:2px solid var(--blk);color:var(--blk);margin-bottom:4px}
+.yn{display:flex;gap:6px}
+.yn button{font:11px 'Press Start 2P',monospace;width:64px;min-height:48px;border:4px solid var(--blk);background:#3d4160;color:var(--dim);cursor:pointer}
+.yn button.good[aria-pressed=true]{background:var(--grn);color:var(--blk)}
+.yn button.bad[aria-pressed=true]{background:var(--red);color:var(--blk)}
+.done{margin-top:12px;padding:12px;border:3px solid var(--grn);background:#1d2a1d}
+.done.hide{display:none}
+.chain{display:flex;gap:4px;align-items:center}
+.chain i{width:16px;height:16px;border:3px solid var(--blk);background:#3d4160;display:inline-block}
+.chain i.on{background:var(--gold)}
+</style>
+<section id="quest" role="tabpanel">
+  <div class="box">
+    <div class="qhead"><h2>Daily quest log</h2><label><span class="small">Day </span><input type="date" id="qDate" aria-label="Day to log"></label></div>
+    <div class="small" id="qNote"></div>
+    <div id="qs"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" id="submit" disabled>Log the day</button>
+    </div>
+    <div class="done hide" id="done"></div>
+  </div>
+  <div class="box" id="prestigeBox" hidden>
+    <h2 class="px" style="font-size:13px;color:var(--gold);margin:0 0 8px">The final trial is won</h2>
+    <p style="margin:0 0 12px">You are a Master Knight. Prestige to start again as a Peasant. You earn a trophy and a chest medal that upgrades from bronze to silver to gold. Every rank costs 25% more XP each time. Your gear, stat levels and history stay. Nothing happens until you choose it.</p>
+    <button class="btn" id="prestigeBtn">Prestige</button>
+  </div>
+</section>
+
+<style>
+.st{padding:12px 0;border-top:3px dashed #3d4160}.st:first-of-type{border-top:0;padding-top:0}
+.st .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.st h3{font-size:12px;margin:0}
+.st .bar{height:16px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin-top:6px;font-size:18px}
+.grid b{display:block;font-weight:400;color:var(--ink);font-size:21px}
+.grid span{color:var(--dim)}
+.gear{margin-top:6px;font-size:18px;color:var(--dim)}.gear b{color:var(--ink);font-weight:400}
+@media(max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ladder{list-style:none;margin:0;padding:0}
+.ladder li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:2px solid #33364f}
+.ladder li span:last-child{white-space:nowrap;flex:none}.ladder li span:first-child{flex:1}.ladder li.cur{color:var(--gold)}.ladder li.past{color:var(--dim)}
+</style>
+<section id="stats" role="tabpanel" hidden>
+  <div class="box"><h2 class="px" style="font-size:13px;color:var(--gold);margin:0 0 12px">Character sheet</h2><div id="sheet"></div></div>
+  <div class="box"><h2 class="px" style="font-size:13px;color:var(--gold);margin:0 0 12px">Rank ladder</h2><ol class="ladder" id="ladder"></ol></div>
+</section>
+
+<style>
+.lg{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:2px solid #33364f;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.pips{display:flex;gap:4px}.pips i{width:14px;height:14px;border:2px solid var(--blk)}
+.lg .x{color:var(--gold);white-space:nowrap}
+</style>
+<section id="log" role="tabpanel" hidden>
+  <div class="box"><h2 class="px" style="font-size:13px;color:var(--gold);margin:0 0 4px">Chronicle</h2><p class="small" style="margin:0 0 8px">Tap a day to change its answers.</p><div id="logList"></div></div>
+</section>
+
+<style>
+.set label{display:block;margin:10px 0 4px}
+.set h2{font-size:13px;color:var(--gold);margin:0 0 8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+pre{background:var(--blk);border:3px solid #4a4f72;padding:10px;max-height:220px;overflow:auto;font:16px/1.25 ui-monospace,monospace;color:#cfc6ad;white-space:pre}
+ol.steps{padding-left:24px;margin:6px 0}
+ol.steps li{margin:4px 0}
+.tog{display:flex;align-items:center;gap:10px;cursor:pointer}
+.tog input{width:26px;height:26px;min-height:0}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+</style>
+<section id="set" role="tabpanel" hidden class="set">
+  <div class="box">
+    <h2 class="px">Google Sheet ledger</h2>
+    <p style="margin:0">Your progress saves on this device. Link your Google Sheet and every day you log is copied there by itself, so you always have a safe copy.</p>
+    <label for="sUrl">Web app URL</label>
+    <input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="sKey">Secret key (same as SECRET in the script)</label>
+    <input id="sKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row"><button class="btn" id="sSave">Save link</button><button class="btn alt" id="sAll" hidden>Send all days</button><button class="btn alt" id="sLoad" hidden>Load from Sheet</button></div>
+    <div class="small" id="sMsg" style="margin-top:8px"></div>
+  </div>
+  <div class="box">
+    <h2 class="px">Set up the Sheet</h2>
+    <ol class="steps">
+      <li>Create a new Google Sheet, then open Extensions › Apps Script.</li>
+      <li>Delete what's there and paste the script below. Change <code>SECRET</code> to your own long password. <button class="btn alt" id="mkKey" style="font-size:10px;min-height:36px;padding:6px 8px">Make me one</button> <span id="newKey" style="word-break:break-all;color:var(--gold)"></span></li>
+      <li>Pick <code>setup</code> in the function menu, press Run, and allow access.</li>
+      <li>Deploy › New deployment › Web app. Execute as: Me. Who has access: Anyone. Copy the Web app URL. (Updating? Deploy › Manage deployments › pencil › New version.)</li>
+      <li>Paste the URL and your secret above, then Save link.</li>
+    </ol>
+    <div class="row" style="margin:8px 0"><button class="btn alt" id="copyGs">Copy script</button></div>
+    <pre id="gs">Loading the script…</pre>
+  </div>
+  <div class="box">
+    <h2 class="px">Backup and sound</h2>
+    <label class="tog"><input type="checkbox" id="snd"> 8-bit sound effects</label>
+    <div class="row"><button class="btn alt" id="bCopy">Copy backup</button><button class="btn alt" id="bDl">Download backup</button><button class="btn alt" id="cDl">Download CSV</button></div>
+    <label for="rTxt">Restore from a backup</label>
+    <textarea id="rTxt" rows="3" placeholder="Paste a backup here"></textarea>
+    <div class="row"><button class="btn alt" id="rBtn">Restore</button><span class="btn alt file">Open backup file<input type="file" id="rFile" accept=".json,application/json,text/plain" aria-label="Open backup file"></span></div>
+    <div class="small" id="bMsg" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ov[hidden]{display:none}
+.ov .box{max-width:400px;width:100%;text-align:center}
+.ov h2{color:var(--gold);font-size:18px;margin:6px 0 10px;animation:blink .6s steps(2) 4}
+@keyframes blink{50%{opacity:.2}}
+.ov svg{width:100%;height:auto;display:block;border:4px solid var(--blk);margin-bottom:6px}
+</style>
+<div class="ov" id="ov" hidden role="dialog" aria-modal="true" aria-labelledby="ovT"><div class="box"><div id="ovPic"></div><h2 id="ovT"></h2><p id="ovP" style="margin:0 0 14px;white-space:pre-line"></p><div class="row" style="justify-content:center" id="ovBtns"></div></div></div>
+
+</div>
+<script>
+{
+const STATS=[
+ {n:'Strength',q:'Were you active today?',c:'#e0533d',xp:20},
+ {n:'Wisdom',q:'Did you read or learn something?',c:'#4fa3e0',xp:20},
+ {n:'Discipline',q:'Did you stay under your social media screen-time limit?',c:'#b07be0',xp:20},
+ {n:'Chivalry',q:'Did you make something or someone better today?',c:'#f2c14e',xp:20},
+ {n:'Stewardship',q:'Did your actions today move you closer to your career, relationship, or money goals?',c:'#5fbf4a',xp:20},
+ {n:'Glory',q:'Do you think today was a success?',c:'#ff8c42',xp:25}];
+const N=STATS.length,blank=()=>STATS.map(()=>null),zeros=()=>STATS.map(()=>0);
+const RANKS=['Peasant','Squire','Page','Man-at-Arms','Knight','Knight Errant','Knight Commander','Master Knight'];
+const BASE=[0,500,1900,4500,8500,14100,21400,30700];
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const today=()=>ymd(new Date());
+const fmt=n=>n.toLocaleString('en-US');
+const nice=s=>parse(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+
+/* Where things are kept on this device (browser storage for this web address only) */
+const K_SAVE='knight-save',K_CFG='knight-cfg',K_PEND='knight-sync-pending';
+let S={entries:{},prestige:0,history:[]};
+let CFG={url:'',key:'',sound:true};
+let qDate=today(),ans=blank();
+
+/* ---------- pixel scene ---------- */
+const FIG=["................","......HHHH......",".....HHHHHH.....",".....HFFFFH.....",".....FeFFeF.....",".....FFFFFF.....","......FFFF......","....TTTTTTTT....","...ATTTTTTTTA...","...ATTTCCTTTA...","...ATTTCCTTTA...","...ATTTTTTTTA...","...SBBBBBBBBS...","....TTTTTTTT....","....LLL..LLL....","....LLL..LLL....","....LLL..LLL....","....LLL..LLL....","...KKKK..KKKK..."];
+const skin='#e8b88a',plate='#c3c9d4',gold='#f2c14e',gold2='#ffe08a';
+const BODY=[
+ {T:'#8a6a3a',C:'#8a6a3a',A:'#8a6a3a',S:skin,B:'#c9a86a',L:'#5a4a32',K:'#3b2a1a'},
+ {T:'#7a4a2a',C:'#a0703a',A:'#7a4a2a',S:skin,B:'#3b2a1a',L:'#4a3a2a',K:'#2b1d10'},
+ {T:'#2d4a8a',C:gold,A:'#2d4a8a',S:skin,B:'#3b2a1a',L:'#3a3a4a',K:'#2b1d10'},
+ {T:'#8a8f99',C:'#a83232',A:'#8a8f99',S:'#6a6f79',B:'#3b2a1a',L:'#6a6f79',K:'#2b1d10'},
+ {T:plate,C:'#a83232',A:plate,S:'#9aa0aa',B:'#5a3a1a',L:'#9aa0aa',K:'#4a4f5a'},
+ {T:plate,C:'#2d4a8a',A:plate,S:'#9aa0aa',B:'#5a3a1a',L:'#9aa0aa',K:'#4a4f5a'},
+ {T:plate,C:'#a83232',A:plate,S:'#9aa0aa',B:'#c9a640',L:'#9aa0aa',K:'#4a4f5a'},
+ {T:'#dfe3ea',C:gold,A:'#dfe3ea',S:'#c9a640',B:'#8a5a10',L:'#c9ced8',K:'#8a6a20'}];
+const GEAR=[
+ ['Rake','Battered iron sword','Steel longsword','Greatsword'],
+ ['Bare head',"Scholar's hood",'Crested helm','Crowned helm'],
+ ['Plank shield','Wooden buckler','Kite shield','Tower shield'],
+ ['No cape','Short cloak','Long cape','Crested cape'],
+ ['Empty barn','Castle room','Banners and torches','Treasure and a window'],
+ ['No aura','Sparkle','Glow','Golden halo']];
+const TIER_LV=[0,3,6,10];
+const tierOf=l=>l>=10?3:l>=6?2:l>=3?1:0;
+const MEDAL=[null,['#cd7f32','#f0b070','Bronze'],['#c8ced8','#ffffff','Silver'],[gold,'#fff4b0','Gold']];
+let gid=0;
+function look(c){return{rank:c.rank,p:S.prestige,t:c.statXP.map(x=>tierOf(statLvl(x).l))}}
+function scene(Lk){
+ const[s,w,d,ch,st,gl]=Lk.t,id='g'+(++gid);
+ const R=(x,y,W,H,c,cls)=>'<rect x="'+x+'" y="'+y+'" width="'+(W+.03)+'" height="'+(H+.03)+'" fill="'+c+'"'+(cls?' class="'+cls+'"'+(cls==='fls'||cls.startsWith('gln')?' opacity="0"':''):'')+'/>';
+ let bg='',back='',body='',front='',top='';
+ /* background: Stewardship */
+ if(st===0){
+  bg+=R(0,0,56,27,'#5a3d24');for(let x=3;x<56;x+=4)bg+=R(x,0,1,27,'#4a311c');
+  bg+=R(0,5,56,1,'#3b2a1a')+R(0,4,56,1,'#6b4a2c')+R(0,18,56,1,'#4a311c');
+  [[9,9],[30,13],[47,8],[22,22],[38,24],[14,15]].forEach(([x,y])=>bg+=R(x,y,1,1,'#3b2a1a'));
+  bg+=R(0,27,56,3,'#7a6a3a');
+  [[3,28],[8,27],[15,29],[24,28],[33,27],[40,29],[47,28],[53,27],[19,27],[28,29],[36,28]].forEach(([x,y])=>bg+=R(x,y,2,1,'#c9a84a'));
+  bg+=R(2,21,9,6,'#c9a84a')+R(2,21,9,1,'#e0c46a')+R(2,23,9,1,'#8a6a2a')+R(2,25,9,1,'#a8893a')+R(10,21,1,6,'#a8893a')+R(11,24,1,1,'#c9a84a')+R(12,26,1,1,'#c9a84a');
+ }else{
+  bg+=R(0,0,56,27,'#34374a');
+  for(let k=0;k<6;k++){const y0=k*5;if(y0+4<27)bg+=R(0,y0+4,56,1,'#25273a');for(let x=(k%2?3:0);x<56;x+=7){bg+=R(x,y0,1,Math.min(4,27-y0),'#25273a');bg+=R(x+1,y0,5,1,'#3d4055')}}
+  bg+=R(0,27,56,3,'#4a4440')+R(0,27,56,1,'#5a5450');for(let x=4;x<56;x+=8)bg+=R(x,28,1,2,'#3a3430');
+ }
+ if(st>=3){
+  bg+=R(6,1,7,10,'#1b1c28')+R(7,3,5,7,'#1d2b5a')+R(8,2,3,1,'#1d2b5a')+R(10,3,1,1,gold2)+R(11,4,1,1,gold2)+R(7,4,1,1,'#ffffff')+R(8,7,1,1,'#c9d4ff')
+   +R(7,8,5,2,'#3a4a6a')+R(8,7,1,1,'#3a4a6a')+R(11,7,1,1,'#3a4a6a')+R(9,2,1,8,'#1b1c28')+R(7,6,5,1,'#1b1c28')+R(5,11,9,1,'#6a6f84');
+  bg+=R(2,17,9,2,'#5a3a1a')+R(3,19,7,2,gold)+R(4,18,5,1,gold2)+R(2,21,9,6,'#7a4a22')+R(2,21,9,1,'#9a6a3a')+R(2,23,9,1,gold)+R(6,23,1,2,'#c9a640')
+   +R(11,26,1,1,gold)+R(12,26,1,1,gold2)+R(14,26,1,1,gold);
+ }
+ if(st>=2){
+  [1,51].forEach(x=>{bg+=R(x-1,0,6,1,'#6b4423')+R(x,1,4,10,'#a83232')+R(x,1,1,10,'#8a2828')+R(x+1,4,2,2,gold)+R(x,11,1,1,'#a83232')+R(x+3,11,1,1,'#a83232')});
+  [14,42].forEach(x=>{bg+='<ellipse cx="'+(x+.5)+'" cy="10.5" rx="5" ry="5" fill="'+gold+'" opacity=".13" shape-rendering="auto"/>'
+   +R(x,12,1,3,'#6b4423')+R(x-1,14,3,1,'#3b2a1a')+R(x-1,10,3,2,'#e0533d')
+   +'<g class="flk">'+R(x,9,1,2,gold)+R(x,8,1,1,gold2)+'</g><g class="flk2">'+R(x-1,9,1,1,gold)+R(x+1,9,1,1,gold)+R(x,8,1,1,'#e0533d')+'</g>'});
+ }
+ /* trophy stand: always */
+ bg+=R(43,19,11,1,'#9aa0aa')+R(44,20,9,1,'#5a5f69')+R(44,21,9,5,'#6a6f79')+R(45,22,7,3,'#4a4f5a')+R(43,26,11,1,'#9aa0aa');
+ if(Lk.p){
+  const n=ROMAN[Lk.p]||String(Lk.p),fs=Math.min(2.2,6.4/n.length);
+  bg+=R(45,13,7,3,gold)+R(45,13,7,1,gold2)+R(44,13,1,2,gold)+R(52,13,1,2,gold)+R(46,16,5,1,'#c9a640')+R(48,17,1,1,'#c9a640')+R(46,18,5,1,'#c9a640')+R(47,14,1,1,'#fff4b0');
+  bg+='<text x="48.5" y="'+(23.5+fs/2-.1)+'" font-size="'+fs+'" text-anchor="middle" font-family="\'Press Start 2P\',monospace" fill="'+gold+'" shape-rendering="auto">'+n+'</text>';
+ }
+ /* aura: Glory (behind knight) */
+ let glow='';
+ if(gl>=2)glow='<ellipse class="glo" cx="28" cy="17" rx="13" ry="13" fill="url(#'+id+')" shape-rendering="auto"/>';
+ /* knight: rank sets armour */
+ const B=BODY[Lk.rank],helm=Lk.rank===7?'#e6e9ef':plate;
+ if(ch){
+  const cc=ch===3?'#8a1f30':'#7a1f2b';
+  back+=R(6,8,1,ch===1?4:6,cc)+R(17,8,1,ch===1?4:6,cc);
+  if(ch>=2)back+='<g class="swy">'+R(6,14,1,4,cc)+R(17,14,1,4,cc)+R(11,14,2,4,cc)+(ch===3?R(6,17,1,1,gold)+R(17,17,1,1,gold)+R(11,17,2,1,gold):'')+'</g>';
+  if(ch===3)back+=R(6,8,1,1,gold)+R(17,8,1,1,gold);
+ }
+ FIG.forEach((row,y)=>[...row].forEach((k,x)=>{
+  if(k==='.')return;let c=k==='e'?'#1a1a1a':k==='H'||k==='F'?null:B[k];
+  if(k==='H')c=w===0?'#5a3a1e':w===1?'#2d4a7a':helm;
+  if(k==='F'){c=skin;if(w>=2&&y>=3)c=helm;if(w===1&&(x===5||x===10))c='#2d4a7a'}
+  if(w>=2&&y===4)c=(x>=6&&x<=9)?'#1a1a1a':helm;
+  if(w===1&&y===7&&x>=5&&x<=10)c='#2d4a7a';
+  if(w===3&&y===2)c=x===7||x===8?'#4fa3e0':gold;
+  if(Lk.p&&k==='C')c=MEDAL[Math.min(3,Lk.p)][0];
+  body+=R(x+4,y,1,1,c);
+ }));
+ if(w===1)body+=R(9,7,1,1,'#1f3459')+R(14,7,1,1,'#1f3459');
+ if(w>=2){const cr=w===3?gold:'#e0533d';body+=R(13,-2,2,1,cr)+R(12,-1,2,1,cr)+R(11,0,2,1,cr)}
+ if(Lk.p){const m=MEDAL[Math.min(3,Lk.p)];body+=R(11,8,1,1,'#2d4a8a')+R(12,8,1,1,'#a83232')+R(11,9,1,1,m[1])}
+ /* weapon: Strength */
+ if(s===0){front+=R(17,2,1,17,'#8a5a2b')+R(14,1,7,1,'#6b4423');[14,16,18,20].forEach(x=>front+=R(x,0,1,1,'#8a8f99'))}
+ else if(s===1){front+=R(17,3,1,8,'#b4b9c0')+R(17,5,1,1,'#8a5a3a')+R(17,8,1,1,'#7a4a2a')+R(18,6,1,1,'#6a6f79')+R(16,11,2,1,'#6a6f79')+R(18,12,1,1,'#6a6f79')+R(17,12,1,1,'#5a3a1a')+R(17,13,1,1,'#6a6f79')}
+ else if(s===2){front+=R(17,0,1,11,'#dfe4ec')+R(17,-1,1,1,'#ffffff')+R(15,11,5,1,'#9aa0aa')+R(17,12,1,1,'#3b2a1a')+R(17,13,1,1,'#9aa0aa')+R(17,3,1,1,'#ffffff','gln')}
+ else{front+=R(17,-4,1,15,'#eef2f7')+R(18,-4,1,15,'#aeb7c4')+R(17,-5,1,1,'#ffffff')+R(18,-5,1,1,'#dfe4ec')+R(17,-3,1,12,'#ffffff','gln2')
+  +R(14,11,8,1,gold)+R(14,10,1,1,gold)+R(21,10,1,1,gold)+R(17,11,2,1,'#4fa3e0')+R(17,12,2,1,'#4a2a10')+R(17,13,2,1,gold)+R(17,14,2,1,gold2)+R(17,1,1,1,'#ffffff','gln')}
+ /* shield: Discipline */
+ if(d===0){front+=R(3,9,4,4,'#8a5a2b')+R(4,9,1,4,'#6b4423')+R(6,9,1,3,'#6b4423')+R(5,10,1,2,'#3b2a1a')+R(3,9,1,1,'#8a8f99')+R(6,12,1,1,'#2b2e42')}
+ else if(d===1){front+=R(3,8,3,1,'#6a6f79')+R(2,9,5,3,'#6a6f79')+R(3,12,3,1,'#6a6f79')+R(3,9,3,3,'#9a6a3a')+R(4,10,1,1,plate)}
+ else if(d===2){front+=R(2,8,5,5,'#d0d6de')+R(3,9,3,4,'#4b2a7a')+R(3,13,3,1,'#d0d6de')+R(4,13,1,1,'#4b2a7a')+R(4,14,1,1,'#d0d6de')+R(4,9,1,4,'#d0d6de')+R(3,10,3,1,'#d0d6de')}
+ else{front+=R(1,6,6,9,gold)+R(2,15,4,1,gold)+R(3,16,2,1,gold)+R(2,7,4,8,'#4b2a7a')+R(3,15,2,1,'#4b2a7a')+R(2,7,1,8,'#6b3fa0')
+  +R(3,9,2,5,gold)+R(2,10,4,1,gold)+R(3,8,1,1,gold2)+R(4,8,1,1,gold2)}
+ /* halo, sparkles, flash: Glory */
+ let halo='',fx='';
+ if(gl>=3){halo=R(10,-6,5,1,gold2,'glo')+R(9,-5,1,1,gold,'glo')+R(15,-5,1,1,gold,'glo');fx=R(0,0,56,30,gold,'fls')}
+ if(gl>=1)[[21,9,0],[36,12,.4],[23,22,.8],[34,21,1.2],[29,4,.6]].forEach(([x,y,dl])=>{top+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+gold2+'" class="spk" style="animation-delay:'+dl+'s"/>'});
+ const label=RANKS[Lk.rank]+' with '+[GEAR[0][s],GEAR[1][w],GEAR[2][d],GEAR[3][ch],GEAR[5][gl]].join(', ')+(Lk.p?', '+MEDAL[Math.min(3,Lk.p)][2].toLowerCase()+' medal':'')+', in '+GEAR[4][st].toLowerCase();
+ return '<svg viewBox="0 0 56 30" shape-rendering="crispEdges" role="img" aria-label="'+esc(label)+'"><defs><radialGradient id="'+id+'"><stop offset="0" stop-color="'+gold+'" stop-opacity=".45"/><stop offset="1" stop-color="'+gold+'" stop-opacity="0"/></radialGradient></defs>'
+  +bg+glow+'<g transform="translate(16,8)"><g class="bob">'+back+body+front+halo+'</g></g>'+top+fx+'</svg>';
+}
+
+/* ---------- XP engine ---------- */
+function thresholds(p){const m=1.25**p;return BASE.map(v=>Math.round(v*m/10)*10)}
+function statLvl(x){const l=Math.floor(Math.sqrt(x/50))+1;return{l,lo:50*(l-1)**2,hi:50*l*l}}
+function compute(){
+ const dates=Object.keys(S.entries).sort(),days={};
+ let streak=0,dstreak=0,prev=null,runXP=0,life=0,valor=0;
+ const statXP=zeros(),runStat=zeros(),ss=zeros(),best=zeros();let bestDay=0;
+ for(const d of dates){
+  const e=S.entries[d],a=STATS.map((_,i)=>e.a[i]===1?1:0),consec=prev&&addDays(prev,1)===d;
+  streak=consec?streak+1:1;dstreak=a[2]?(consec?dstreak+1:1):0;
+  a.forEach((v,i)=>{ss[i]=v?(consec?ss[i]+1:1):0;best[i]=Math.max(best[i],ss[i])});
+  bestDay=Math.max(bestDay,streak);
+  const xp=a.map((v,i)=>v?STATS[i].xp:0),db=(a[2]&&dstreak%3===0)?20:0,sb=streak%7===0?50:0;xp[2]+=db;
+  const total=xp.reduce((s,v)=>s+v,0)+sb;
+  days[d]={xp,db,sb,total,p:e.p||0};
+  xp.forEach((v,i)=>statXP[i]+=v);life+=total;valor+=sb;
+  if((e.p||0)===S.prestige){runXP+=total;xp.forEach((v,i)=>runStat[i]+=v)}
+  prev=d;
+ }
+ const alive=prev&&prev>=addDays(today(),-1);
+ const th=thresholds(S.prestige);let rank=0;th.forEach((t,i)=>{if(runXP>=t)rank=i});
+ const r30=zeros();
+ for(let i=0;i<30;i++){const e=S.entries[addDays(today(),-i)];if(e)e.a.forEach((v,j)=>{if(j<N)r30[j]+=v})}
+ return{days,runXP,life,valor,statXP,runStat,rank,th,streak:alive?streak:0,dstreak:alive?dstreak:0,ss:ss.map(v=>alive?v:0),best,bestDay,r30};
+}
+
+/* ---------- render ---------- */
+function renderHero(c){
+ $('scene').innerHTML=scene(look(c));
+ $('rankName').textContent=RANKS[c.rank];
+ const b=$('pBadge');b.hidden=!S.prestige;b.textContent='Prestige '+(ROMAN[S.prestige]||S.prestige);
+ const lo=c.th[c.rank],hi=c.th[c.rank+1];
+ if(hi){const pct=Math.min(100,(c.runXP-lo)/(hi-lo)*100);$('xpBar').style.width=pct+'%';$('xpBarWrap').setAttribute('aria-valuenow',Math.round(pct));
+  $('xpText').textContent=fmt(c.runXP)+' / '+fmt(hi)+' XP · '+fmt(hi-c.runXP)+' to '+RANKS[c.rank+1]}
+ else{$('xpBar').style.width='100%';$('xpText').textContent=fmt(c.runXP)+' XP · highest rank reached'}
+ const toB=7-(c.streak%7),toD=3-(c.dstreak%3);
+ $('meta').innerHTML='<span>Streak <b>'+c.streak+'</b> '+(c.streak===1?'day':'days')+' · '+toB+' to +50</span>'+
+  '<span class="chain" title="Discipline chain">Discipline '+[0,1,2].map(i=>'<i class="'+(i<c.dstreak%3?'on':'')+'"></i>').join('')+'</span>';
+ $('prestigeBox').hidden=c.rank<7;
+}
+function renderQuest(c){
+ const e=S.entries[qDate];
+ $('qDate').value=qDate;$('qDate').max=today();
+ $('qNote').textContent=e?'Already logged. Changing answers will update this day.':(qDate===today()?'Answer honestly. Good answers earn 20 XP each, and a successful day earns 25.':'Logging a past day.');
+ $('qs').innerHTML=STATS.map((s,i)=>'<div class="q"><div><span class="tag" style="background:'+s.c+'">'+s.n+'</span><div>'+s.q+'</div></div><div class="yn" role="group" aria-label="'+s.n+'">'+
+  '<button data-i="'+i+'" data-v="1" class="good" aria-pressed="'+(ans[i]===1)+'">Yes</button><button data-i="'+i+'" data-v="0" class="bad" aria-pressed="'+(ans[i]===0)+'">No</button></div></div>').join('');
+ $('submit').disabled=ans.some(v=>v===null);
+ $('submit').textContent=e?'Update the day':'Log the day';
+}
+function gearLine(i,l){const t=tierOf(l);return '<div class="gear">'+(i===4?'Scene':'Gear')+': <b>'+GEAR[i][t]+'</b>'+(t<3?' · next: '+GEAR[i][t+1]+' at Lv '+TIER_LV[t+1]:' · top tier')+'</div>'}
+function renderStats(c){
+ $('sheet').innerHTML=STATS.map((s,i)=>{const L=statLvl(c.statXP[i]),pct=(c.statXP[i]-L.lo)/(L.hi-L.lo)*100;
+  return '<div class="st"><div class="top"><h3 style="color:'+s.c+'">'+s.n+'</h3><span class="px" style="font-size:11px">Lv '+L.l+'</span></div>'+
+  '<div class="bar"><i style="width:'+pct+'%;background:'+s.c+'"></i></div>'+
+  '<div class="grid"><div><span>Lifetime</span><b>'+fmt(c.statXP[i])+'</b></div><div><span>This run</span><b>'+fmt(c.runStat[i])+'</b></div><div><span>Streak / best</span><b>'+c.ss[i]+' / '+c.best[i]+'</b></div><div><span>Last 30 days</span><b>'+c.r30[i]+'/30</b></div></div>'+gearLine(i,L.l)+'</div>'}).join('')+
+  '<div class="st"><div class="top"><h3 style="color:var(--gold)">Valor</h3><span class="small">7-day streak bonuses</span></div><div class="grid"><div><span>Bonus XP</span><b>'+fmt(c.valor)+'</b></div><div><span>Best streak</span><b>'+c.bestDay+'</b></div><div><span>Days logged</span><b>'+Object.keys(S.entries).length+'</b></div><div><span>Lifetime XP</span><b>'+fmt(c.life)+'</b></div></div></div>';
+ $('ladder').innerHTML=RANKS.map((r,i)=>'<li class="'+(i===c.rank?'cur':i<c.rank?'past':'')+'"><span>'+(i+1)+'. '+r+'</span><span>'+fmt(c.th[i])+' XP</span></li>').join('');
+}
+function renderLog(c){
+ const ds=Object.keys(S.entries).sort().reverse();
+ $('logList').innerHTML=ds.length?ds.map(d=>{const e=S.entries[d],k=c.days[d];
+  return '<button class="lg" data-d="'+d+'"><span>'+nice(d)+'</span><span class="pips">'+STATS.map((s,i)=>'<i style="background:'+(e.a[i]===1?s.c:e.a[i]===0?'#3d4160':'transparent')+'"></i>').join('')+'</span><span class="x">+'+k.total+(k.sb?' ★':'')+'</span></button>'}).join(''):'<p class="small">No days logged yet. Your chronicle starts with today\'s quest.</p>';
+}
+function render(){const c=compute();renderHero(c);renderQuest(c);renderStats(c);renderLog(c);renderSync();return c}
+
+/* ---------- Google Sheet sync ----------
+   The app talks straight to your Apps Script web app. The secret key is typed into
+   Settings and kept on this device only; it is never part of the app's code. */
+function setStatus(t){$('status').textContent=t}
+function validUrl(u){return /^https:\/\/script\.google(usercontent)?\.com\//.test(u)}
+const linked=()=>validUrl(CFG.url)&&!!CFG.key;
+function dayStrings(n){
+ const c=compute(),ds=Object.keys(S.entries).sort().slice(-n);
+ return ds.map(x=>[x,STATS.map((_,i)=>{const v=S.entries[x].a[i];return v===0||v===1?v:'-'}).join(''),c.days[x].db,c.days[x].sb,c.days[x].p].join(':'));
+}
+async function callSheet(body){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);
+ try{
+  /* text/plain keeps this a "simple" request that Google's script server accepts from a web page */
+  const r=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:CFG.key,...body}),signal:ctl.signal,redirect:'follow'});
+  let j;try{j=await r.json()}catch(e){throw new Error('The Sheet script sent back something unexpected. Check it is deployed as a web app with access for Anyone, using the new script.')}
+  if(!j.ok)throw new Error(j.error==='wrong key'?'Wrong secret key. It must match SECRET in the script exactly.':'The Sheet said: '+(j.error||'error'));
+  return j;
+ }catch(e){if(e.name==='AbortError')throw new Error('The Sheet took too long to answer.');if(e instanceof TypeError)throw new Error('Could not reach the Sheet. Check your connection.');throw e}
+ finally{clearTimeout(t)}
+}
+let pushing=null;
+function pushSheet(n,quiet){
+ if(!linked()||!Object.keys(S.entries).length)return Promise.resolve(false);
+ localStorage.setItem(K_PEND,'1');
+ const run=async()=>{
+  if(!quiet)setStatus('Copying to your Google Sheet…');
+  try{const j=await callSheet({action:'save',days:dayStrings(n)});localStorage.removeItem(K_PEND);setStatus('Saved here and copied to your Sheet');return j}
+  catch(e){setStatus('Saved on this device. Sheet copy will retry next time. ('+e.message+')');throw e}
+ };
+ pushing=(pushing||Promise.resolve()).catch(()=>{}).then(run);
+ return pushing;
+}
+function renderSync(){const ok=linked();$('sAll').hidden=!ok||!Object.keys(S.entries).length;$('sLoad').hidden=!ok}
+function entriesFromSheet(rows){
+ const entries={};let pmax=0;
+ rows.forEach(([d,code,p])=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/^[01]{5}[01-]?$/.test(code))return;
+  const a=code.split('').filter(ch=>ch!=='-').map(Number);entries[d]={a,p:Number(p)||0};pmax=Math.max(pmax,Number(p)||0)});
+ return{entries,prestige:pmax,history:[]};
+}
+
+/* ---------- storage on this device ---------- */
+function persist(){
+ try{localStorage.setItem(K_SAVE,JSON.stringify(S));setStatus(linked()?'Saved on this device':'Saved on this device. Link a Sheet or keep backups.');return true}
+ catch(e){setStatus('Could not save on this device. Copy a backup in Settings.');return false}
+}
+function persistCfg(){try{localStorage.setItem(K_CFG,JSON.stringify(CFG))}catch(e){}}
+function valid(o){
+ if(!o||typeof o!=='object'||!o.entries||typeof o.entries!=='object')return false;
+ return Object.entries(o.entries).every(([d,e])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&e&&Array.isArray(e.a)&&(e.a.length===5||e.a.length===N)&&e.a.every(v=>v===0||v===1));
+}
+function adopt(o){S={entries:o.entries||{},prestige:Number(o.prestige)||0,history:Array.isArray(o.history)?o.history:[]}}
+function loadAnswers(){const e=S.entries[qDate];ans=STATS.map((_,i)=>e&&(e.a[i]===0||e.a[i]===1)?e.a[i]:null)}
+function saveFile(name,text,type){
+ const blob=new Blob([text],{type}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+}
+
+/* ---------- sound ---------- */
+let ac=null;
+function wake(){if(!CFG.sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){}}
+function tune(seq){if(!CFG.sound||!ac)return;try{let t=ac.currentTime+.02;seq.forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
+
+/* ---------- overlay ---------- */
+const Q=[];
+function queue(o){Q.push(o);if($('ov').hidden)nextOv()}
+function nextOv(){const o=Q.shift();if(!o)return;
+ $('ovPic').innerHTML=o.pic||'';$('ovT').textContent=o.t;$('ovP').textContent=o.p;
+ $('ovBtns').innerHTML=o.btns.map((b,i)=>'<button class="btn'+(b.alt?' alt':'')+'" data-o="'+i+'">'+esc(b.t)+'</button>').join('');
+ $('ovBtns').onclick=ev=>{const i=ev.target.closest('[data-o]');if(!i)return;$('ov').hidden=true;const f=o.btns[+i.dataset.o].f;if(f)f();nextOv()};
+ $('ov').hidden=false;$('ovBtns').querySelector('button').focus();
+}
+function doPrestige(){S.prestige++;S.history.push({date:today(),to:S.prestige});const c=render();tune([[392,.15],[523,.15],[784,.4]]);
+ const m=MEDAL[Math.min(3,S.prestige)][2];
+ queue({pic:scene(look(c)),t:'Prestige '+(ROMAN[S.prestige]||S.prestige),p:'A new journey begins. Your trophy now reads '+(ROMAN[S.prestige]||S.prestige)+' and you wear a '+m.toLowerCase()+' medal. Your gear and stat levels stay.',btns:[{t:'Onward'}]});
+ persist();}
+function askPrestige(c){const n=ROMAN[S.prestige+1]||S.prestige+1;
+ queue({pic:scene(look(c)),t:'Prestige ready',p:'You have earned enough XP to prestige. Start again as a Peasant and earn Prestige '+n+'? Every rank will cost 25% more XP. Your gear, stat levels and history stay.',btns:[{t:'Prestige',f:doPrestige},{t:'Not yet',alt:1}]});}
+function askRestore(o,src,after){
+ queue({pic:'',t:'Restore progress?',p:'This replaces the progress on this device with the '+Object.keys(o.entries).length+' days from '+src+'.',btns:[{t:'Restore',f:()=>{adopt(o);loadAnswers();render();persist();after&&after()}},{t:'Cancel',alt:1}]});
+}
+function restoreText(txt){let o;try{o=JSON.parse(txt)}catch(e){$('bMsg').textContent='That backup could not be read.';return}
+ if(!valid(o)){$('bMsg').textContent='That backup is missing days or has bad data.';return}
+ askRestore(o,'the backup',()=>{$('rTxt').value='';$('bMsg').textContent='Restored. '+(linked()?'Use "Send all days" to copy it to your Sheet.':'')});
+}
+
+/* ---------- events ---------- */
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;
+ document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+ document.querySelectorAll('[role=tabpanel]').forEach(p=>p.hidden=p.id!==b.dataset.t);});
+$('qs').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;wake();ans[+b.dataset.i]=+b.dataset.v;tune([[+b.dataset.v?660:220,.06]]);renderQuest(compute())});
+$('qDate').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||v>today()){e.target.value=qDate;return}qDate=v;loadAnswers();$('done').classList.add('hide');renderQuest(compute())});
+$('submit').addEventListener('click',()=>{
+ if(ans.some(v=>v===null))return;wake();
+ const before=compute(),old=S.entries[qDate];
+ S.entries[qDate]={a:[...ans],p:old?old.p||0:S.prestige};
+ const c=render(),k=c.days[qDate];
+ const bits=[];if(k.db)bits.push('Discipline chain +20');if(k.sb)bits.push('7-day streak +50');
+ $('done').innerHTML='<div class="px" style="font-size:12px;color:var(--grn)">+'+k.total+' XP</div><div>'+(bits.length?bits.join(' · ')+'. ':'')+(old?'Day updated.':'Day logged. Well fought.')+'</div>'+
+  (linked()?'<div class="small" id="syncNote" style="margin-top:6px">Copying to your Google Sheet…</div>':'<div class="small" style="margin-top:6px">Link a Google Sheet in Settings to keep your own copy.</div>');
+ $('done').classList.remove('hide');
+ const bt=look(before).t,at=look(c).t;let fan=false;
+ if(c.rank>before.rank){fan=true;queue({pic:scene(look(c)),t:'Level up!',p:'You are now a '+RANKS[c.rank]+'.',btns:[{t:'Onward'}]})}
+ const up=at.map((t,i)=>t>bt[i]?STATS[i].n+' reached level '+TIER_LV[t]+': '+GEAR[i][t]+'.':'').filter(Boolean);
+ if(up.length){fan=true;queue({pic:scene(look(c)),t:'Gear unlocked!',p:up.join('\n'),btns:[{t:'Excellent'}]})}
+ if(c.rank===7)askPrestige(c);
+ tune(fan?[[523,.1],[659,.1],[784,.1],[1047,.3]]:[[784,.08],[1047,.16]]);
+ persist();
+ /* 30 days so streak bonuses on nearby days stay right in the Sheet */
+ if(linked())pushSheet(30).then(()=>{const n=$('syncNote');if(n)n.textContent='Copied to your Google Sheet.'},e=>{const n=$('syncNote');if(n)n.textContent='Saved here. The Sheet copy will retry next time you open the app.'});
+});
+$('prestigeBtn').addEventListener('click',()=>{wake();askPrestige(compute())});
+$('logList').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;qDate=b.dataset.d;loadAnswers();$('done').classList.add('hide');document.querySelector('[data-t=quest]').click();renderQuest(compute());window.scrollTo({top:0,behavior:'smooth'})});
+$('sSave').addEventListener('click',async()=>{const u=$('sUrl').value.trim(),k=$('sKey').value.trim();
+ if(u&&!validUrl(u)){$('sMsg').textContent='That does not look like an Apps Script web app URL. It should start with https://script.google.com/';return}
+ CFG.url=u;CFG.key=k;persistCfg();renderSync();
+ if(!u){$('sMsg').textContent='Sheet link removed.';return}
+ if(!k){$('sMsg').textContent='Add your secret key too.';return}
+ $('sMsg').textContent='Checking the link…';
+ try{const j=await callSheet({action:'load'});$('sMsg').textContent='Linked. Your Sheet has '+j.days.length+' days. New days copy there by themselves.'}
+ catch(e){$('sMsg').textContent='Saved, but the test failed: '+e.message}});
+$('sAll').addEventListener('click',async()=>{$('sMsg').textContent='Sending all days…';
+ try{const j=await pushSheet(100000);$('sMsg').textContent=j.saved+' days sent to your Sheet.'}catch(e){$('sMsg').textContent=e.message}});
+$('sLoad').addEventListener('click',async()=>{$('sMsg').textContent='Reading your Sheet…';
+ try{const j=await callSheet({action:'load'});const o=entriesFromSheet(j.days||[]);
+  if(!Object.keys(o.entries).length){$('sMsg').textContent='Your Sheet has no days yet.';return}
+  $('sMsg').textContent='';askRestore(o,'your Google Sheet',()=>{$('sMsg').textContent='Loaded '+Object.keys(o.entries).length+' days from your Sheet.'})}
+ catch(e){$('sMsg').textContent=e.message}});
+$('mkKey').addEventListener('click',()=>{const abc='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint32Array(28));
+ const k=[...r].map(v=>abc[v%abc.length]).join('');$('newKey').textContent=k;$('sKey').value=k;
+ navigator.clipboard&&navigator.clipboard.writeText(k).catch(()=>{})});
+$('snd').addEventListener('change',e=>{CFG.sound=e.target.checked;persistCfg()});
+$('copyGs').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('gs').textContent);$('copyGs').textContent='Copied'}catch(e){$('copyGs').textContent='Select and copy below'}});
+const backup=()=>JSON.stringify({app:'knights-quest',v:1,...S});
+$('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(backup());$('bMsg').textContent='Backup copied. Paste it somewhere safe, like a note or email to yourself.'}catch(e){$('bMsg').textContent='Copy was blocked here. Use Download backup.'}});
+$('bDl').addEventListener('click',()=>saveFile('knights-quest-backup-'+today()+'.json',backup(),'application/json'));
+$('cDl').addEventListener('click',()=>{const c=compute();const rows=[['Date',...STATS.map(s=>s.n),...STATS.map(s=>s.n+' XP'),'Discipline bonus','Streak bonus','Day total','Prestige']];
+ Object.keys(S.entries).sort().forEach(d=>{const e=S.entries[d],k=c.days[d];rows.push([d,...STATS.map((_,i)=>e.a[i]===1?'Yes':e.a[i]===0?'No':''),...k.xp,k.db,k.sb,k.total,k.p])});
+ saveFile('knights-quest-'+today()+'.csv',rows.map(r=>r.join(',')).join('\n'),'text/csv')});
+$('rBtn').addEventListener('click',()=>restoreText($('rTxt').value));
+$('rFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;restoreText(await f.text());e.target.value=''});
+
+/* ---------- start ---------- */
+(function start(){
+ try{const o=JSON.parse(localStorage.getItem(K_SAVE)||'null');if(valid(o))adopt(o);const c=JSON.parse(localStorage.getItem(K_CFG)||'null');if(c)CFG={...CFG,...c}}catch(e){}
+ $('sUrl').value=CFG.url||'';$('sKey').value=CFG.key||'';$('snd').checked=CFG.sound!==false;
+ loadAnswers();render();
+ const n=Object.keys(S.entries).length;
+ setStatus(n?'Progress loaded from this device':'Welcome, Peasant. Log your first day below, or restore your progress in Settings.');
+ /* ask the browser not to clear this app's storage when space runs low */
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+ /* finish a Sheet copy that failed last time (no signal, etc.) */
+ if(localStorage.getItem(K_PEND)&&linked())pushSheet(30,true).catch(()=>{});
+ /* the Sheet script shown in Settings is the KnightLedger.gs file that sits next to this page */
+ fetch('KnightLedger.gs',{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>$('gs').textContent=t).catch(()=>$('gs').textContent='Could not load the script. Find KnightLedger.gs next to this app on GitHub.');
+})();
+}
+</script>
+</body>
+</html>
